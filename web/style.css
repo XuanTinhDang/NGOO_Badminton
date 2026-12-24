@@ -102,3 +102,7 @@ figcaption small{font-size:11px}
 .filters button{font-size:14px;padding:10px}
 dialog{padding:20px}
 }
+.entry{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;border-radius:8px;background:#faf8f1;margin-bottom:8px}
+.entry small{flex:none}.entry span{overflow-wrap:anywhere}
+dialog [role=alert]{color:#a3261b}dialog [role=status]{color:#205942}
+dialog a{display:inline-block;padding:12px 0}
