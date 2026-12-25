@@ -5,6 +5,10 @@ const uuid=()=>crypto.randomUUID()
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
 const publicPhotos=['hero','ngoo_01','ngoo_02','ngoo_masoi','ngoo_nhau']
 export default {async fetch(request,env){
+  if(env.REDIRECT_TO_NGOO !== false){
+    if(!['GET','HEAD'].includes(request.method))return fail('Trang đã chuyển sang https://ngoo-badminton-tdm.web.app',410)
+    return Response.redirect('https://ngoo-badminton-tdm.web.app/',302)
+  }
   try{return await handle(request,env)}
   catch(e){console.error(e.message);return fail('Máy chủ đang bận. Vui lòng thử lại.',500)}
 }}
@@ -84,3 +88,4 @@ async function handle(req,env){
   if(b.upload&&old.image)await env.BUCKET.delete(old.image)
   return json({ok:true,state})
 }
+

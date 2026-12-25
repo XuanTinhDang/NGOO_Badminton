@@ -5,7 +5,7 @@ import worker from './worker.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0001_entries.sql','utf8'))
 const files=new Map()
-const env={NGOO_ADMIN:'admin@example.test',DB:{prepare(q){let s=db.prepare(q);return {bind(...a){return {first:()=>s.get(...a),all:()=>({results:s.all(...a)}),run:()=>({meta:s.run(...a)})}}}}},BUCKET:{put:(k,v)=>files.set(k,{body:v}),get:k=>files.get(k),delete:k=>files.delete(k)}}
+const env={REDIRECT_TO_NGOO:false,NGOO_ADMIN:'admin@example.test',DB:{prepare(q){let s=db.prepare(q);return {bind(...a){return {first:()=>s.get(...a),all:()=>({results:s.all(...a)}),run:()=>({meta:s.run(...a)})}}}}},BUCKET:{put:(k,v)=>files.set(k,{body:v}),get:k=>files.get(k),delete:k=>files.delete(k)}}
 const origin='https://example.test'
 async function call(user,body,path='/api',status=200){
  const headers={origin,'Content-Type':'application/json','oai-authenticated-user-id':user,'oai-authenticated-user-email':user+'@example.test'}
@@ -35,4 +35,5 @@ const hidden=(await call('mai')).items.find(x=>!x.kind)
 await call('mai',{...hidden,action:'delete'})
 assert.equal(files.size,0)
 console.log('PASS')
+
 
