@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() {
+   return request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider in ['google.com','password'];
+  }
+  function isOwner() {
+   return signed() && request.auth.token.firebase.sign_in_provider == 'google.com' && request.auth.token.email == 'owner@example.invalid';
+  }
+  function role() {
+   let path=/databases/$(database)/documents/accounts/$(request.auth.uid);
+   return exists(path) ? get(path).data.role : 'none';
+  }
+  function admin() {
+   return isOwner() || (signed() && role()=='admin');
+  }
+  function canWrite() {
+   return signed() && (isOwner() || role() in ['member','admin']);
+  }
+  function manageProfile(uid) {
+   return isOwner() || (admin() && get(/databases/$(database)/documents/accounts/$(uid)).data.role in ['member','admin','viewer']);
+  }
+  function editProfile(uid) {
+   return (canWrite() && request.auth.uid==uid) || manageProfile(uid);
+  }
+  function validBirthDate(value) {
+   let parts=value.split('-');
+   return value.matches('(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+    && timestamp.date(int(parts[0]),int(parts[1]),int(parts[2])) <= request.time + duration.value(7,'h');
+  }
+  match /forms/{id} {
+   function validForm() {
+    let d=request.resource.data;
+    return id.matches('[a-zA-Z0-9]{20}') && d.keys().hasOnly(['title','intro','questions','open','updated','deadline'])
+     && (!('deadline' in d) || (d.deadline is int && d.deadline>0 && d.deadline<=253402275599000))
+     && d.title is string && d.title.size()>0 && d.title.size()<=160
+     && d.intro is string && d.intro.size()<=4000 && d.open is bool && d.updated==request.time
+     && d.questions is string && d.questions.size()<=60000;
+   }
+   allow read: if true;
+   allow create,update: if admin() && validForm();
+   match /responses/{uid} {
+    function validAnswer() {
+     let f=get(/databases/$(database)/documents/forms/$(id)).data;
+     let d=request.resource.data;
+     return f.open && (!('deadline' in f) || request.time.toMillis()<f.deadline)
+      && d.keys().hasOnly(['answers','version','updated'])
+      && d.version==f.updated && d.updated==request.time && d.answers is string && d.answers.size()<=100000;
+    }
+    allow get: if admin() || (signed() && request.auth.uid==uid && role() in ['member','viewer']);
+    allow list,delete: if admin();
+    allow create,update: if signed() && uid==request.auth.uid && role() in ['owner','admin','member','viewer'] && validAnswer();
+   }
+  }
+  match /home/{id} {
+   function validContact() {
+    let d=request.resource.data;
+    return d.keys().hasOnly(['zalo','tiktok','phone','updated']) && d.updated==request.time
+      && d.zalo is string && d.zalo.size()<=500 && d.tiktok is string && d.tiktok.size()<=500
+      && d.phone is string && d.phone.size()<=24 && d.phone.matches('[+0-9 ().-]*');
+   }
+   function validHome() {
+    let d=request.resource.data;
+    return d.title is string && d.title.size()>0 && d.title.size()<=100 && d.updated==request.time &&
+      ((id.matches('slide[0-3]') && d.keys().hasOnly(['title','photo','updated']) &&
+        d.photo is string && d.photo.size()<850000 && (d.photo=='' || d.photo.matches('data:image/jpeg;base64,/9j/[A-Za-z0-9+/=]*'))) ||
+       (id.matches('[a-zA-Z0-9]{20}') && d.keys().hasOnly(['title','body','updated','link','linkLabel','until']) &&
+        (!('until' in d) || (d.until is string && d.until.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])'))) &&
+        ((!('link' in d) && !('linkLabel' in d)) ||
+          (d.link is string && d.link.size()<=2048 && d.link.matches('https?://[^[:space:]]+') &&
+           d.linkLabel is string && d.linkLabel.size()>0 && d.linkLabel.size()<=60)) &&
+        d.body is string && d.body.size()>0 && d.body.size()<=2000));
+   }
+   allow read: if true;
+   allow create,update: if admin() && (id=='noticeOrder'
+     ? (request.resource.data.keys().hasOnly(['ids','updated']) && request.resource.data.ids is list
+        && request.resource.data.ids.size()<=5000 && request.resource.data.updated==request.time)
+     : (id=='contact' ? validContact() : validHome()));
+   allow delete: if admin();
+  }
+  match /schedule/{id} {
+   function validSlot() {
+    let d=request.resource.data;
+    return d.keys().hasOnly(['day','date','start','end','venue','note','version'])
+     && d.day is int && d.day>=0 && d.day<=7 && d.date is string
+     && ((d.day>0 && d.date=='') || (d.day==0 && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')))
+     && d.start is int && d.end is int && d.start>=0 && d.start<d.end && d.end<1440
+     && d.venue is string && d.venue.size()>0 && d.venue.size()<=120
+     && d.note is string && d.note.size()<=400 && d.version is int;
+   }
+   allow read: if true;
+   allow create: if admin() && validSlot() && request.resource.data.version==1;
+   allow update: if admin() && validSlot() && request.resource.data.version==resource.data.version+1;
+   allow delete: if admin();
+  }
+  match /accounts/{uid} {
+   allow get: if signed() && (request.auth.uid==uid || isOwner() || (admin() && resource.data.role in ['admin','member','viewer']));
+   allow list: if isOwner() || (admin() && resource.data.role in ['admin','member','viewer']);
+   allow create: if signed() && request.auth.uid==uid
+    && request.resource.data.keys().hasOnly(['name','email','role'])
+    && request.resource.data.email==request.auth.token.email
+    && request.resource.data.name is string && request.resource.data.name.size()<=120
+    && ((isOwner() && request.resource.data.role=='owner') ||
+        (!isOwner() && request.resource.data.role=='member'));
+   allow update: if admin() && uid!=request.auth.uid && resource.data.role in ['member','admin','viewer']
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+    && request.resource.data.role in ['admin','member','viewer'];
+   allow update: if admin() && uid!=request.auth.uid
+    && resource.data.role in ['member','admin','viewer']
+    && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role=='removed'
+    && !existsAfter(/databases/$(database)/documents/birthdays/$(uid))
+    && !existsAfter(/databases/$(database)/documents/contacts/$(uid))
+    && !existsAfter(/databases/$(database)/documents/entries/$('p_'+uid));
+  }
+  match /admins/{id} {
+   allow get: if admin() && request.auth.uid==id;
+  }
+  match /birthdays/{uid} {
+   allow read: if signed() && role() in ['owner','admin','member','viewer'];
+   allow create, update: if editProfile(uid)
+     && request.resource.data.keys().hasOnly(['md'])
+     && request.resource.data.md.matches('(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+     && getAfter(/databases/$(database)/documents/contacts/$(uid)).data.birthDate.matches('[0-9]{4}-'+request.resource.data.md);
+   allow delete: if (canWrite() && uid==request.auth.uid) || manageProfile(uid);
+  }
+  match /contacts/{uid} {
+   allow get: if (signed() && uid==request.auth.uid) || manageProfile(uid);
+   allow create, update: if editProfile(uid)
+     && request.resource.data.keys().hasOnly(['phone','birthDate'])
+     && validBirthDate(request.resource.data.birthDate)
+     && request.resource.data.phone is string
+     && request.resource.data.phone.matches('[+]?[0-9]{9,15}');
+   allow delete: if (canWrite() && uid==request.auth.uid) || manageProfile(uid);
+  }
+  match /entries/{id}/media/{part} {
+   function current() { return get(/databases/$(database)/documents/entries/$(id)).data; }
+   function next() { return getAfter(/databases/$(database)/documents/entries/$(id)).data; }
+   function editable(d) { return canWrite() && (admin() || (d.owner==request.auth.uid && d.state=='pending')); }
+   allow get: if current().state=='public' || (signed() && ((current().owner==request.auth.uid && role() in ['owner','admin','member','viewer']) || admin()));
+   allow create,update: if part.matches('[0-7]') && editable(next()) && next().revision==request.time
+     && next().kind==0 && int(part)<next().parts
+     && request.resource.data.keys().hasOnly(['payload'])
+     && request.resource.data.payload is bytes && request.resource.data.payload.size()<=750000;
+   allow delete: if canWrite() && (admin() || current().owner==request.auth.uid)
+     && (!existsAfter(/databases/$(database)/documents/entries/$(id)) ||
+       (editable(next()) && next().revision==request.time && int(part)>=next().parts));
+  }
+  match /entries/{id} {
+   function own() { return signed() && resource.data.owner==request.auth.uid && role() in ['owner','admin','member','viewer']; }
+   function valid() {
+    let d=request.resource.data;
+    return d.keys().hasOnly(['kind','owner','name','sub','note','count','tags','cat','photo','state','revision','media','parts','position'])
+     && (d.kind==0 || (request.method=='update' && d.diff(resource.data).affectedKeys().hasOnly(['state','revision'])) ||
+         (d.position in ['member','leader','deputy'] && validBirthDate(getAfter(/databases/$(database)/documents/contacts/$(d.owner)).data.birthDate)))
+     && d.get('parts',0) is int && d.get('parts',0)>=0 && d.get('parts',0)<=8
+     && d.get('media',[]) is list && d.get('media',[]).size()<=10
+     && d.kind in [0,1] && (d.kind==1 ? id=='p_'+d.owner : id.matches('[a-zA-Z0-9]{20}'))
+     && d.name is string && d.name.size()>0 && d.name.size()<=70
+     && d.sub is string && d.sub.size()<=80 && (d.kind==1 || d.sub.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+     && d.note is string && d.note.size()<=2500 && d.count is int && d.count>=0 && d.count<=99999
+     && d.tags is list && d.tags.size()<=60 && d.cat in [0,1,2,3,4,5]
+     && d.photo is string && d.photo.size()<850000 && (d.photo=='' || d.photo.matches('data:image/jpeg;base64,/9j/[A-Za-z0-9+/=]*'))
+     && d.state in ['pending','public','rejected'] && d.revision==request.time;
+   }
+   allow read: if admin() || resource.data.state=='public' || own();
+   allow create: if canWrite() && valid() && (request.resource.data.owner==request.auth.uid ||
+     (request.resource.data.kind==1 && manageProfile(request.resource.data.owner))) &&
+     (admin() || (request.resource.data.state=='pending' && request.resource.data.count==0));
+   allow update: if canWrite() && valid() && request.resource.data.owner==resource.data.owner && request.resource.data.kind==resource.data.kind &&
+     ((admin() && (resource.data.kind==0 || manageProfile(resource.data.owner))) || (own() && request.resource.data.state=='pending' && request.resource.data.count==resource.data.count));
+   allow delete: if canWrite() && (own() || (admin() && (!exists(/databases/$(database)/documents/entries/$(id)) || !id.matches('p_.*') || manageProfile(resource.data.owner))));
+  }
+ }
+}

@@ -1,1 +1,19 @@
 dist/
+
+# Local development and Firebase
+.ngoo-tools/
+.firebase/
+node_modules/
+*.log
+*.zip
+*.tar.gz
+.env*
+/google-site/firestore.rules
+# Local previews
+/*.png
+/*.html
+/*.cmd
+/app.js
+/style.css
+/photos/
+/public-site/

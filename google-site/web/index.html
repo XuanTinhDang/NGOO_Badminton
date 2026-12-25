@@ -1,0 +1,59 @@
+﻿<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <link rel="manifest" href="/manifest.webmanifest" /><meta
+    name="theme-color"
+    content="#192238"
+  /><link rel="apple-touch-icon" href="/icon-180.png" /><title>
+    NGOO Badminton</title
+  ><link rel="icon" type="image/svg+xml" href="ngoo.svg" />
+  <link rel="preload" as="image" href="photos/ngoo_01.jpg">
+  <link rel="modulepreload" href="google.js">
+  <link rel="stylesheet" href="style.css" />
+  <body class="restoring">
+    <header>
+      <div class="bar">
+        <button
+          class="brand"
+          onclick="go(0)"
+          aria-label="NGOO Badminton – Trang chủ"
+        >
+          <span class="ngoo-logo" aria-hidden="true"></span>
+        </button>
+        <nav></nav>
+        <div class="accountArea"><button class="primary" id="login" onclick="signIn()">Đăng nhập</button
+        ><button
+          id="register"
+          class="primary"
+          disabled
+          onclick="authForm('register')"
+        >
+          Tạo tài khoản</button
+        ></div><button
+          id="menu"
+          aria-expanded="false"
+          aria-label="Menu"
+          onclick="toggleMenu()"
+        >
+          ☰
+        </button>
+      </div>
+    </header>
+    <div id="connection" role="status" hidden></div>
+    <main id="app"></main>
+    <dialog id="modal"></dialog>
+    <script src="media.js"></script>
+    <script src="schedule.js"></script>
+    <script src="settings.js"></script>
+    <script src="app.js"></script>
+    <script src="home.js"></script>
+    <script src="forms.js"></script>
+    <script src="account.js"></script>
+    <script src="device.js"></script>
+    <script src="start.js"></script>
+  </body>
+</html>
+

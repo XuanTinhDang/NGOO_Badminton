@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>NGOO · Ngoại tuyến</title>
+  <body
+    style="
+      text-align: center;
+      background: #faf8f1;
+      color: #192238;
+      font: 17px Arial;
+      padding: 15vh 20px;
+    "
+  >
+    <img src="/icon-192.png" width="90" alt="NGOO" />
+    <h2>Chưa có kết nối mạng</h2>
+    <p>Trang sẽ tự mở lại khi có mạng.</p>
+    <button
+      style="
+        background: #192238;
+        color: white;
+        padding: 14px;
+        border-radius: 16px;
+      "
+      onclick="location.reload()"
+    >
+      Thử lại
+    </button>
+    <script>
+      let checking = false;
+      async function reconnect() {
+        if (checking || !navigator.onLine) return;
+        checking = true;
+        try {
+          const r = await fetch("/manifest.webmanifest", {
+            cache: "no-store",
+            signal: AbortSignal.timeout(6000),
+          });
+          if (r.ok && (await r.json()).short_name === "NGOO") {
+            location.reload();
+            return;
+          }
+        } catch {}
+        checking = false;
+      }
+      addEventListener("online", reconnect);
+      addEventListener("pageshow", reconnect);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) reconnect();
+      });
+      setInterval(reconnect, 3000);
+      reconnect();
+    </script>
+  </body>
+</html>
