@@ -4,7 +4,8 @@ const fail=(error,status=400)=>json({error},status)
 const uuid=()=>crypto.randomUUID()
 const clean=(s,n)=>typeof s==='string'?s.trim().slice(0,n):''
 const publicPhotos=['hero','ngoo_01','ngoo_02','ngoo_masoi','ngoo_nhau']
-export default {async fetch(request,env){
+export default {async fetch(request,env,ctx){
+  if(new URL(request.url).pathname==='/notify')return pushAPI(request,env,ctx)
   if(env.REDIRECT_TO_NGOO !== false){
     if(!['GET','HEAD'].includes(request.method))return fail('Trang đã chuyển sang https://ngoo-badminton-tdm.web.app',410)
     return Response.redirect('https://ngoo-badminton-tdm.web.app/',302)
@@ -88,4 +89,5 @@ async function handle(req,env){
   if(b.upload&&old.image)await env.BUCKET.delete(old.image)
   return json({ok:true,state})
 }
+
 

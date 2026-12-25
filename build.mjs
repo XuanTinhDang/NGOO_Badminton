@@ -6,4 +6,5 @@ const assets={}
 for(const path of ['index.html','app.js','style.css',...readdirSync('web/photos').filter(n=>n!=='ngoo_bad.jpg').map(n=>'photos/'+n)]){
   assets['/'+path]=read('web/'+path).toString('base64')
 }
-writeFileSync('dist/server/index.js','const assets='+JSON.stringify(assets)+';\n'+read('worker.mjs','utf8'))
+writeFileSync('dist/server/index.js','const assets='+JSON.stringify(assets)+';\n'+read('webpush.mjs','utf8')+'\n'+read('push.mjs','utf8')+'\n'+read('worker.mjs','utf8'))
+
